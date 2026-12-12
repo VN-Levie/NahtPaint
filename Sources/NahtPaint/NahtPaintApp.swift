@@ -27,6 +27,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     private var startupReady = false
     private var initialLoginLaunch: Bool?
     private var appMenu: AppMenu?
+    private var updates: AppUpdates?
     private var languageObservation: AnyCancellable?
     private var localeObservation: AnyCancellable?
     private var instanceCoordinator: SingleInstanceCoordinating?
@@ -131,7 +132,22 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         preferencesObservation = AppPreferences.shared.$visibility.sink { [weak self] mode in
             DispatchQueue.main.async { self?.applyVisibility(mode) }
         }
-        appMenu = AppMenu()
+        // Only a packaged primary instance has a feed. Tests and secondary
+        // launches never schedule network requests.
+        if Bundle.main.object(forInfoDictionaryKey: "SUFeedURL") != nil {
+            let updater = AppUpdates()
+            updater.canRelaunch = {
+                let workspace = EditorWorkspace.shared
+                guard let document = workspace.blockingUpdate else { return true }
+                document.showWindow()
+                let alert = NSAlert()
+                alert.messageText = L10n.tr("Finish editing and save your work before updating.")
+                alert.runModal()
+                return false
+            }
+            updates = updater
+        }
+        appMenu = AppMenu(updates: updates)
         languageObservation = AppPreferences.shared.$language.dropFirst().sink { [weak self] _ in
             DispatchQueue.main.async { self?.appMenu?.rebuild() }
         }
@@ -284,6 +300,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         quickOpen.submenu = quickMenu; menu.addItem(quickOpen)
         let settings = menu.addItem(withTitle: L10n.tr("Settings…"), action: #selector(openPreferences), keyEquivalent: "")
         settings.target = self
+        updates?.addCommands(to: menu)
         menu.addItem(.separator())
         let quit = menu.addItem(withTitle: L10n.tr("Quit NahtPaint"), action: #selector(quitApp), keyEquivalent: "")
         quit.target = self
@@ -320,7 +337,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     func applicationShouldTerminateAfterLastWindowClosed(_ sender: NSApplication) -> Bool { false }
     func applicationShouldTerminate(_ sender: NSApplication) -> NSApplication.TerminateReply {
         if instanceCoordinator?.isPrimary == false || startupError != nil { return .terminateNow }
-        let canQuit = EditorWorkspace.shared.confirmQuit(clearAutomatically: AppPreferences.shared.clearCanvasOnCloseOrQuit) { document in
+        // Recheck if a document changed between accepting the update and quitting.
+        let clear = updates?.relaunching != true && AppPreferences.shared.clearCanvasOnCloseOrQuit
+        let canQuit = EditorWorkspace.shared.confirmQuit(clearAutomatically: clear) { document in
             document.showWindow()
             return document.confirmDiscard()
         }

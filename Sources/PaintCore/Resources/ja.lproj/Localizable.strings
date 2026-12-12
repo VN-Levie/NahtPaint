@@ -218,3 +218,6 @@
 "Blank space trimmed · keep dragging to crop" = "余白を削除しました · さらにドラッグで画像を切り取り";
 "Cropping artwork" = "画像を切り取り中";
 "Canvas cropped" = "キャンバスを切り取りました";
+"Check for Updates…" = "アップデートを確認…";
+"Check Automatically" = "アップデートを自動的に確認";
+"Finish editing and save your work before updating." = "アップデートの前に編集を終了し、作業内容を保存してください。";

@@ -82,6 +82,14 @@ final class EditorWorkspace {
 
     func finishEditing() { documents.forEach { $0.engine.finishEditing() } }
 
+    /// Never use the optional discard-on-quit preference for an update.
+    /// Include hidden documents and finish any uncommitted text or selection.
+    var blockingUpdate: AppController? {
+        if let editing = documents.first(where: { $0.window?.attachedSheet != nil }) { return editing }
+        finishEditing()
+        return documents.first { $0.engine.isDirty }
+    }
+
     func confirmQuit(clearAutomatically: Bool, confirm: (AppController) -> Bool) -> Bool {
         finishEditing()
         // Quit releases documents; don't clear earlier windows if a later prompt is cancelled.

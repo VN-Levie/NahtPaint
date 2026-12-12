@@ -16,12 +16,14 @@ final class AppController: NSObject, ObservableObject, NSWindowDelegate {
     @Published var fileURL: URL?
     @Published var resizePresented = false
     @Published var scaleOnResize = true
+    @Published private(set) var editorVisible = false
     private(set) var window: NSWindow?
     private static var preferencesWindow: NSWindow?
     private var systemLocaleObservation: AnyCancellable?
     private var observation: AnyCancellable?
     private var languageObservation: AnyCancellable?
     private var pasteOptionsObservation: AnyCancellable?
+    private var visibilityObservation: AnyCancellable?
 
     override init() {
         super.init()
@@ -52,6 +54,12 @@ final class AppController: NSObject, ObservableObject, NSWindowDelegate {
         }
         observation = engine.objectWillChange.sink { [weak self] _ in
             DispatchQueue.main.async { self?.syncTitle(); self?.objectWillChange.send() }
+        }
+        visibilityObservation = Publishers.Merge(
+            NotificationCenter.default.publisher(for: NSApplication.didHideNotification),
+            NotificationCenter.default.publisher(for: NSApplication.didUnhideNotification)
+        ).sink { [weak self] _ in
+            DispatchQueue.main.async { self?.refreshEditorVisibility() }
         }
     }
 
@@ -86,8 +94,16 @@ final class AppController: NSObject, ObservableObject, NSWindowDelegate {
         workspace?.activate(self)
         window?.deminiaturize(nil)
         window?.makeKeyAndOrderFront(nil)
+        refreshEditorVisibility()
     }
     func windowDidBecomeKey(_ notification: Notification) { workspace?.activate(self) }
+    func windowDidMiniaturize(_ notification: Notification) { refreshEditorVisibility() }
+    func windowDidDeminiaturize(_ notification: Notification) { refreshEditorVisibility() }
+    private func refreshEditorVisibility() {
+        let visible = window?.isVisible == true && window?.isMiniaturized == false && !NSApp.isHidden
+        guard visible != editorVisible else { return }
+        editorVisible = visible
+    }
     func showPreferences() {
         workspace?.onExplicitOpen?()
         LoginItemController.shared.refresh()
@@ -108,6 +124,7 @@ final class AppController: NSObject, ObservableObject, NSWindowDelegate {
         engine.finishEditing()
         if AppPreferences.shared.clearCanvasOnCloseOrQuit { clearCanvas() }
         sender.orderOut(nil)
+        refreshEditorVisibility()
         return false
     }
     func clearCanvas() {

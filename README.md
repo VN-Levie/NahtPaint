@@ -1,16 +1,20 @@
 # NahtPaint
 
-A small native macOS paint app inspired by the direct, familiar workflow of Windows XP Paint. SwiftUI supplies the interface; AppKit and Core Graphics handle the pixel canvas, text editing, clipboard and menu bar. No third-party runtime dependencies.
+A small native macOS paint app inspired by the direct, familiar workflow of Windows XP Paint. SwiftUI supplies the interface; AppKit and Core Graphics handle the pixel canvas, text editing, clipboard and menu bar. The packaged app uses [Sparkle](https://sparkle-project.org/) for signed updates.
 
 ![NahtPaint editor with one editable text box containing ten languages](docs/screenshots/editor.jpg)
 
 ## Download and install
 
-Download **NahtPaint-0.5.0-macOS-universal.zip** from the [latest GitHub Release](https://github.com/VN-Levie/NahtPaint/releases/latest). The app supports **Apple Silicon and Intel Macs running macOS 14 or later**. No Xcode or additional runtime installation is needed.
+Download **NahtPaint-0.5.1-macOS-universal.zip** from the [latest GitHub Release](https://github.com/VN-Levie/NahtPaint/releases/latest). The app supports **Apple Silicon and Intel Macs running macOS 14 or later**. No Xcode or additional runtime installation is needed.
 
 1. Download the app ZIP under **Assets**, extract it, and drag **NahtPaint.app** into **Applications**. No GitHub account is required.
 2. If upgrading from NathPaint, turn off **Launch at login** in the old app if enabled, then quit it and move **NathPaint.app** out of **Applications** before installing **NahtPaint.app**. Existing preferences are preserved; enable Launch at login again in NahtPaint if needed.
 3. Open NahtPaint. This build is ad-hoc signed and is not Apple-notarized. If macOS blocks it, use **System Settings → Privacy & Security → Open Anyway** after trying to open the app. See [Apple's instructions](https://support.apple.com/en-au/102445).
+
+## Updates
+
+Install version 0.5.1 once using the ZIP above. After that, choose **NahtPaint → Check for Updates…** or use the menu bar icon. The app checks GitHub once a day unless you turn off **Check Automatically**. Confirm before installing. Save all documents first, including hidden canvases. If you have unsaved changes, NahtPaint postpones the restart even if you normally discard work on quit.
 
 ## Build and run
 
@@ -24,7 +28,7 @@ open build/NahtPaint.app
 Open `Package.swift` in Xcode to work on the app. `swift run NahtPaint` starts the process in the menu bar; choose **Open NahtPaint** to show the editor. The bundled `.app` opens the editor on a normal launch and provides the proper Dock icon and Finder integration.
 
 ```sh
-swift test
+swift test --disable-keychain --disable-netrc
 ```
 
 Build a Universal app for both Apple Silicon and Intel with `./scripts/build-app.sh --universal`.
@@ -95,3 +99,7 @@ The app logo was created with the built-in ImageGen tool and packaged as a macOS
 ## License
 
 NahtPaint is available under the [MIT License](LICENSE). You may use, modify, and redistribute it, including commercially, provided you retain the copyright and license notice. The software is provided without warranty.
+
+### Signed update releases
+
+Run `scripts/build-app.sh --universal` and `scripts/package-release.sh`. The latter requires the release machine's Keychain entry for this bundle and the publisher signing identity in `NAHTSOFT_RELEASE_IDENTITY` or the local Git setting `nahtsoft.releaseIdentity`. Keep the public key in `scripts/sparkle.pub` stable. Upload the ZIP, checksum and signed `appcast.xml` in the same GitHub release, tagged `v<version>`. Verify downloaded assets with `swift scripts/verify-update.swift scripts/sparkle.pub build/appcast.xml build/<archive.zip>`. The [Sparkle license](https://github.com/sparkle-project/Sparkle/blob/2.10.1/LICENSE) ships in Contents/Resources/Sparkle-LICENSE.

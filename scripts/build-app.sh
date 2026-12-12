@@ -1,7 +1,7 @@
 #!/bin/bash
 set -euo pipefail
 cd "$(dirname "$0")/.."
-BUILD_ARGS=(-c release)
+BUILD_ARGS=(--disable-keychain --disable-netrc -c release)
 case "${1:-}" in
   "") ;;
   --universal) BUILD_ARGS+=(--arch arm64 --arch x86_64) ;;
@@ -39,6 +39,7 @@ cp LICENSE "$APP/Contents/Resources/LICENSE.txt"
 # Remove only debug symbols, before signing, so they cannot leak into release archives.
 codesign --remove-signature "$APP/Contents/MacOS/NahtPaint"
 xcrun strip -S "$APP/Contents/MacOS/NahtPaint"
+scripts/embed-sparkle.sh "$APP" "${NAHTPAINT_SIGN_IDENTITY:--}"
 python3 - "$APP/Contents/MacOS/NahtPaint" <<'PY'
 import sys
 from pathlib import Path
@@ -46,6 +47,6 @@ binary = Path(sys.argv[1]).read_bytes()
 if any(prefix in binary for prefix in (b"/Users/", b"/home/", b"/private/var/", b"/var/folders/")):
     raise SystemExit("Build contains a local user or temporary path; refusing to package it.")
 PY
-codesign --force --sign - "$APP"
+codesign --force --sign "${NAHTPAINT_SIGN_IDENTITY:--}" "$APP"
 codesign --verify --deep --strict --all-architectures "$APP"
 printf 'Built: %s\n' "$APP"

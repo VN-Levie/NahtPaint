@@ -5,9 +5,11 @@ import PaintCore
 @MainActor
 final class AppMenu {
     private let workspace: EditorWorkspace
+    private let updates: AppUpdates?
     private var actions: [MenuAction] = []
 
-    init(workspace: EditorWorkspace? = nil) {
+    init(workspace: EditorWorkspace? = nil, updates: AppUpdates? = nil) {
+        self.updates = updates
         self.workspace = workspace ?? .shared
         rebuild()
     }
@@ -24,6 +26,7 @@ final class AppMenu {
         }
         let app = submenu("NahtPaint")
         add("About NahtPaint", to: app) { NSApp.orderFrontStandardAboutPanel(nil) }
+        updates?.addCommands(to: app)
         app.addItem(.separator())
         add("Settings…", key: ",", to: app) { workspace.activeController.showPreferences() }
         app.addItem(.separator())

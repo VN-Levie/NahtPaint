@@ -30,7 +30,7 @@ struct EditorView: View {
             HStack(spacing: 0) {
                 toolbox
                 Rectangle().fill(edge).frame(width: 1)
-                PaintCanvasView(engine: engine)
+                PaintCanvasView(engine: engine, visible: controller.editorVisible)
             }
             Divider()
             palette
@@ -42,11 +42,13 @@ struct EditorView: View {
         .sheet(isPresented: $controller.resizePresented) {
             ResizeSheet(engine: engine, scale: controller.scaleOnResize)
         }
-        .task(id: engine.renderVersion) {
+        .task(id: "\(engine.renderVersion)-\(controller.editorVisible)") {
             pngBytes = nil
+            guard controller.editorVisible else { return }
             do { try await Task.sleep(for: .milliseconds(400)) } catch { return }
+            guard !Task.isCancelled, controller.editorVisible else { return }
             let bytes = await engine.pngByteCount()
-            guard !Task.isCancelled else { return }
+            guard !Task.isCancelled, controller.editorVisible else { return }
             pngBytes = bytes
         }
     }

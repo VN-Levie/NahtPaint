@@ -4,10 +4,16 @@ import Combine
 
 public struct PaintCanvasView: NSViewRepresentable {
     @ObservedObject private var engine: PaintEngine
-    public init(engine: PaintEngine) { self.engine = engine }
+    private let visible: Bool
+    public init(engine: PaintEngine, visible: Bool = true) {
+        self.engine = engine
+        self.visible = visible
+    }
     public func makeNSView(context: Context) -> NSScrollView { CanvasScrollView(engine: engine) }
     public func updateNSView(_ nsView: NSScrollView, context: Context) {
-        (nsView as? CanvasScrollView)?.updateCanvas()
+        guard let scroll = nsView as? CanvasScrollView else { return }
+        scroll.canvas.setEditorVisible(visible)
+        if visible { scroll.updateCanvas() }
     }
 }
 
@@ -317,6 +323,21 @@ public struct PaintCanvasView: NSViewRepresentable {
     }
 }
 
+/// A nib-sized, mouse-transparent view. Moving its layer never copies the
+/// document bitmap or allocates a second canvas-sized drawing surface.
+@MainActor final class CanvasBrushOverlayView: NSView {
+    var square = false
+    override var isFlipped: Bool { true }
+    override var isOpaque: Bool { false }
+    override func hitTest(_ point: NSPoint) -> NSView? { nil }
+    override func draw(_ dirtyRect: NSRect) {
+        let rect = bounds.insetBy(dx: 2, dy: 2)
+        let outline = square ? NSBezierPath(rect: rect) : NSBezierPath(ovalIn: rect)
+        NSColor.white.setStroke(); outline.lineWidth = 3; outline.stroke()
+        NSColor.black.setStroke(); outline.lineWidth = 1; outline.stroke()
+    }
+}
+
 @MainActor private final class CanvasExpansionPreviewView: NSView {
     private weak var board: CanvasBoardView?
     override var isFlipped: Bool { true }
@@ -395,6 +416,8 @@ public struct PaintCanvasView: NSViewRepresentable {
 
 @MainActor final class NativePaintView: NSView, NSTextViewDelegate {
     let engine: PaintEngine
+    private let brushOverlay = CanvasBrushOverlayView(frame: .zero)
+    private var editorVisible = true
     private var subscription: AnyCancellable?
     private var dragStart = CGPoint.zero
     private var initialSelection = CGRect.zero
@@ -429,8 +452,17 @@ public struct PaintCanvasView: NSViewRepresentable {
         engine.finishTextEditing = { [weak self] in self?.finishText(commit: true) }
         engine.beginPastedTextEditing = { [weak self] text in self?.beginPastedText(text) }
         engine.fitViewAfterImagePaste = { [weak self] in self?.fitPastedImageInViewport() }
+        wantsLayer = true
+        brushOverlay.wantsLayer = true
+        brushOverlay.isHidden = true
+        brushOverlay.setAccessibilityElement(false)
+        addSubview(brushOverlay)
         subscription = engine.objectWillChange.sink { [weak self] _ in
-            DispatchQueue.main.async { self?.needsDisplay = true }
+            DispatchQueue.main.async {
+                guard let self, self.editorVisible else { return }
+                self.needsDisplay = true
+                self.updateBrushPreview()
+            }
         }
     }
     required init?(coder: NSCoder) { fatalError("init(coder:) has not been implemented") }
@@ -458,10 +490,10 @@ public struct PaintCanvasView: NSViewRepresentable {
     }
     override func mouseEntered(with event: NSEvent) { updateHover(event) }
     override func mouseMoved(with event: NSEvent) { updateHover(event) }
-    override func mouseExited(with event: NSEvent) { hoverPoint = nil; needsDisplay = true }
+    override func mouseExited(with event: NSEvent) { hoverPoint = nil; brushOverlay.isHidden = true }
     private func updateHover(_ event: NSEvent) {
         hoverPoint = convert(event.locationInWindow, from: nil)
-        needsDisplay = true
+        updateBrushPreview()
     }
     override func draw(_ dirtyRect: NSRect) {
         NSGraphicsContext.saveGraphicsState()
@@ -484,19 +516,34 @@ public struct PaintCanvasView: NSViewRepresentable {
         if let rect = marquee ?? engine.selectionRect, textEditor == nil || engine.selection != nil {
             drawSelection(scaled(rect), handles: marquee == nil && engine.selection != nil)
         }
-        drawBrushPreview()
     }
-    private func drawBrushPreview() {
+    private func updateBrushPreview() {
         guard let point = hoverPoint, bounds.contains(point), window?.isKeyWindow == true,
-              textEditor == nil, [.pencil, .brush, .highlighter, .eraser].contains(engine.tool), case .none = dragging else { return }
+              textEditor == nil, [.pencil, .brush, .highlighter, .eraser].contains(engine.tool), case .none = dragging else { brushOverlay.isHidden = true; return }
         let diameter = engine.effectiveBrushSize * zoom
         let square = engine.tool == .pencil || engine.tool == .highlighter
         let nibCenter = square ? SquareTipRasterizer.center(CGPoint(x: point.x / zoom, y: point.y / zoom), size: engine.effectiveBrushSize) : CGPoint(x: point.x / zoom, y: point.y / zoom)
         let rect = CGRect(x: nibCenter.x * zoom - diameter / 2, y: nibCenter.y * zoom - diameter / 2, width: diameter, height: diameter)
-        let outline = square ? NSBezierPath(rect: rect) : NSBezierPath(ovalIn: rect)
-        // Draw only an overlay: the centerline follows the real raster footprint.
-        NSColor.white.setStroke(); outline.lineWidth = 3; outline.stroke()
-        NSColor.black.setStroke(); outline.lineWidth = 1; outline.stroke()
+        let frame = rect.insetBy(dx: -2, dy: -2)
+        if brushOverlay.square != square || brushOverlay.frame.size != frame.size {
+            brushOverlay.square = square
+            brushOverlay.needsDisplay = true
+        }
+        brushOverlay.frame = frame
+        brushOverlay.isHidden = false
+    }
+
+    func setEditorVisible(_ visible: Bool) {
+        guard editorVisible != visible else { return }
+        editorVisible = visible
+        if visible {
+            needsDisplay = true
+        } else {
+            hoverPoint = nil
+            brushOverlay.isHidden = true
+            brushOverlay.layer?.contents = nil
+            layer?.contents = nil
+        }
     }
     private func scaled(_ rect: CGRect) -> CGRect {
         CGRect(x: rect.minX * zoom, y: rect.minY * zoom, width: rect.width * zoom, height: rect.height * zoom)
@@ -525,6 +572,7 @@ public struct PaintCanvasView: NSViewRepresentable {
     }
     override func mouseDown(with event: NSEvent) {
         hoverPoint = nil
+        brushOverlay.isHidden = true
         engine.finishEditing()
         window?.makeFirstResponder(self)
         let point = pixelPoint(event)
