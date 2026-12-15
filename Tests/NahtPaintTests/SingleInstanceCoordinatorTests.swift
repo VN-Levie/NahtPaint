@@ -55,6 +55,18 @@ final class SingleInstanceCoordinatorTests: XCTestCase {
         XCTAssertEqual(RunningPaintInstance.olderInstance(in: [current, preview, unrelated, olderPreview], than: current), olderPreview)
     }
 
+    func testCurrentAndLegacyBuildsShareAnOwner() {
+        let current = instance(1, "vip.melab.nahtsoft.paint", 1)
+        let old = instance(2, "com.levie.NathPaint", 2)
+        let variant = RunningPaintInstance(processIdentifier: 3, bundleIdentifier: "test.preview",
+                                           launchDate: Date(timeIntervalSince1970: 3),
+                                           instanceGroup: "vip.melab.nahtsoft.paint")
+        XCTAssertEqual(RunningPaintInstance.olderInstance(in: [current], than: old), current)
+        XCTAssertEqual(RunningPaintInstance.olderInstance(in: [old], than: variant), old)
+        XCTAssertTrue(variant.isProductInstance)
+        XCTAssertFalse(instance(4, "vip.melab.nahtsoft.paint.unrelated", 4).isProductInstance)
+    }
+
     func testConcurrentLaunchesHaveOneDeterministicOlderCandidate() {
         let first = instance(20, "com.levie.NathPaint", 30)
         let second = instance(30, "com.levie.NathPaint.FeaturePreview", 30)

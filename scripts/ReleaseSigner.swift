@@ -32,6 +32,11 @@ if args[1] == "init" {
 }
 guard args.count == 5 else { stop("Missing public key or file") }
 var query = search
+// The existing release key stays under its original Keychain account.
+// The signed appcast must still name the current bundle.
+if account == "vip.melab.nahtsoft.paint" {
+    query[kSecAttrAccount as String] = "com.levie.NathPaint"
+}
 query[kSecReturnData as String] = true
 var stored: CFTypeRef?
 let result = SecItemCopyMatching(query as CFDictionary, &stored)

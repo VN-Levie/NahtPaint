@@ -34,13 +34,17 @@ plutil -replace SUPublicEDKey -string "$key" "$plist"
 for option in SUEnableAutomaticChecks SUVerifyUpdateBeforeExtraction SURequireSignedFeed SURequireFeedBundleIdentifier; do
     plutil -replace "$option" -bool YES "$plist"
 done
-for option in SUAllowsAutomaticUpdates SUAutomaticallyUpdate SUSendProfileInfo; do
+for option in SUAllowsPackageUpdates SUAllowsAutomaticUpdates SUAutomaticallyUpdate SUSendProfileInfo; do
     plutil -replace "$option" -bool NO "$plist"
 done
 plutil -replace SUScheduledCheckInterval -integer 86400 "$plist"
 # Sign from the inside out, preserving Sparkle's helper entitlements.
 b="$fw/Versions/B"
 for part in "$b"/XPCServices/*.xpc "$b/Autoupdate" "$b/Updater.app" "$fw"; do
-    codesign --force --sign "$identity" --preserve-metadata=identifier,entitlements --timestamp=none "$part"
+    if [[ "$identity" == "-" ]]; then
+        codesign --force --sign - --preserve-metadata=identifier,entitlements "$part"
+    else
+        codesign --force --sign "$identity" --options runtime --preserve-metadata=identifier,entitlements --timestamp=none "$part"
+    fi
 done
 codesign --verify --strict --deep "$fw"

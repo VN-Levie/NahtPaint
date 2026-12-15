@@ -5,6 +5,9 @@ root="$(cd "$(dirname "$0")/.." && pwd)"
 signer="$root/.build/naht-release-signer"
 if [ ! -x "$signer" ] || [ "$root/scripts/ReleaseSigner.swift" -nt "$signer" ]; then
     identity="${NAHTSOFT_RELEASE_IDENTITY:-$(git -C "$root" config --local --get nahtsoft.releaseIdentity || true)}"
+    if [[ -z "$identity" ]] && security find-identity -v -p codesigning | grep -F '"NahtKey Local Development"' >/dev/null; then
+        identity="NahtKey Local Development"
+    fi
     : "${identity:?Set NAHTSOFT_RELEASE_IDENTITY to the signing identity of the local publisher.}"
     swiftc -O "$root/scripts/ReleaseSigner.swift" -o "$signer"
     codesign --force --sign "$identity" --identifier vn.nahtsoft.release-signer --options runtime --timestamp=none "$signer"
@@ -28,6 +31,8 @@ min="$(get LSMinimumSystemVersion)"
 test "$(get SUFeedURL)" = "https://github.com/VN-Levie/$name/releases/latest/download/appcast.xml"
 test "$(get SUPublicEDKey)" = "$(cat "$root/scripts/sparkle.pub")"
 test "$(get SURequireSignedFeed)" = true
+test "$(get SUAllowsPackageUpdates)" = false
+test "$id" = "vip.melab.nahtsoft.paint"
 case "$min" in *.*.*) ;; *) min="$min.0";; esac
 hardware=""
 if [ "$(lipo -archs "$app/Contents/MacOS/$name")" = arm64 ]; then

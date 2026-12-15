@@ -63,15 +63,18 @@ struct RunningPaintInstance: Equatable {
         self.instanceGroup = instanceGroup
     }
 
-    static let productGroup = "com.levie.NathPaint"
+    static let productGroup = "vip.melab.nahtsoft.paint"
+    // The old app may still own unsaved documents when a new copy starts.
+    static let legacyGroup = "com.levie.NathPaint"
 
     static let productIdentifiers: Set<String> = [
-        "com.levie.NathPaint", "com.levie.NathPaint.FeaturePreview",
+        productGroup, legacyGroup, "com.levie.NathPaint.FeaturePreview",
         "com.levie.NathPaint.WheelZoomPreview", "com.levie.NathPaint.ReadmePreview"
     ]
 
     var isProductInstance: Bool {
-        instanceGroup == Self.productGroup || bundleIdentifier.map(Self.productIdentifiers.contains) == true
+        instanceGroup == Self.productGroup || instanceGroup == Self.legacyGroup ||
+            bundleIdentifier.map(Self.productIdentifiers.contains) == true
     }
 
     static func olderInstance(in applications: [Self], than current: Self) -> Self? {
@@ -125,8 +128,9 @@ final class SingleInstanceCoordinator: NSObject, SingleInstanceCoordinating {
         }
     }
 
-    private static let requestName = Notification.Name("com.levie.NathPaint.instanceRequest")
-    private static let acknowledgementName = Notification.Name("com.levie.NathPaint.instanceAccepted")
+    // Keep the lock and message protocol compatible with a running pre-0.5.2 build.
+    private static let requestName = Notification.Name("\(RunningPaintInstance.legacyGroup).instanceRequest")
+    private static let acknowledgementName = Notification.Name("\(RunningPaintInstance.legacyGroup).instanceAccepted")
     private let lockURL: URL
     private var lock: SingleInstanceLock?
     private var targetPID: pid_t?
@@ -145,7 +149,7 @@ final class SingleInstanceCoordinator: NSObject, SingleInstanceCoordinating {
 
     init(lockURL: URL? = nil) {
         self.lockURL = lockURL ?? FileManager.default.urls(for: .cachesDirectory, in: .userDomainMask)[0]
-            .appendingPathComponent("com.levie.NathPaint", isDirectory: true)
+            .appendingPathComponent(RunningPaintInstance.legacyGroup, isDirectory: true)
             .appendingPathComponent("instance.lock")
         super.init()
     }

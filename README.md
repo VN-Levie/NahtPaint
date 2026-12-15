@@ -6,15 +6,15 @@ A small native macOS paint app inspired by the direct, familiar workflow of Wind
 
 ## Download and install
 
-Download **NahtPaint-0.5.1-macOS-universal.zip** from the [latest GitHub Release](https://github.com/VN-Levie/NahtPaint/releases/latest). The app supports **Apple Silicon and Intel Macs running macOS 14 or later**. No Xcode or additional runtime installation is needed.
+Download the universal macOS ZIP from the [latest GitHub Release](https://github.com/VN-Levie/NahtPaint/releases/latest). The app supports **Apple Silicon and Intel Macs running macOS 14 or later**. No Xcode or additional runtime installation is needed.
 
 1. Download the app ZIP under **Assets**, extract it, and drag **NahtPaint.app** into **Applications**. No GitHub account is required.
-2. If upgrading from NathPaint, turn off **Launch at login** in the old app if enabled, then quit it and move **NathPaint.app** out of **Applications** before installing **NahtPaint.app**. Existing preferences are preserved; enable Launch at login again in NahtPaint if needed.
-3. Open NahtPaint. This build is ad-hoc signed and is not Apple-notarized. If macOS blocks it, use **System Settings → Privacy & Security → Open Anyway** after trying to open the app. See [Apple's instructions](https://support.apple.com/en-au/102445).
+2. Save your documents and quit the old app before updating. On first launch, version 0.5.3 imports previous settings, including your automatic update preference. Settings already saved by the MeLab build take precedence. Check **Launch at login** after a manual install.
+3. Open NahtPaint. Local development builds are not Apple-notarized. If macOS blocks it, use **System Settings → Privacy & Security → Open Anyway** after trying to open the app. See [Apple's instructions](https://support.apple.com/en-au/102445).
 
 ## Updates
 
-Install version 0.5.1 once using the ZIP above. After that, choose **NahtPaint → Check for Updates…** or use the menu bar icon. The app checks GitHub once a day unless you turn off **Check Automatically**. Confirm before installing. Save all documents first, including hidden canvases. If you have unsaved changes, NahtPaint postpones the restart even if you normally discard work on quit.
+Choose **NahtPaint → Check for Updates…** or use the menu bar icon. The app checks GitHub once a day unless you turn off **Check Automatically**. Confirm before installing. Save all documents first, including hidden canvases. If you have unsaved changes, NahtPaint postpones the restart even if you normally discard work on quit.
 
 ## Build and run
 
@@ -94,7 +94,7 @@ The app logo was created with the built-in ImageGen tool and packaged as a macOS
 
 ## Distribution
 
-`build-app.sh` creates an ad-hoc signed app for the current Mac architecture; pass `--universal` to include both `arm64` and `x86_64`. Before signing, it removes debug-symbol metadata and checks that the executable contains no local user or temporary paths. The release ZIP includes all app resources and the MIT license. It is ad-hoc signed, without a Developer ID signature or Apple notarization, so a new Mac may require the first-open approval described above. The current functional tests ran on Apple Silicon; the Intel build has been compiled and checked but has not been run on an Intel Mac. Build output and local preferences are excluded from Git.
+`build-app.sh` uses the configured signing identity (`NAHTPAINT_SIGN_IDENTITY` or the local Git setting `nahtpaint.signingIdentity`) or a single available Apple Development identity. With no identity available, a local build uses ad-hoc signing. The default build targets the current Mac architecture. Pass `--universal` to include both `arm64` and `x86_64`. Before signing, it removes debug-symbol metadata and checks that the executable contains no local user or temporary paths. The release ZIP includes all app resources and the MIT license. Development signatures do not provide Developer ID notarization. The current functional tests ran on Apple Silicon; the Intel build has been compiled and checked but has not been run on an Intel Mac. Build output and local preferences are excluded from Git.
 
 ## License
 
@@ -102,4 +102,4 @@ NahtPaint is available under the [MIT License](LICENSE). You may use, modify, an
 
 ### Signed update releases
 
-Run `scripts/build-app.sh --universal` and `scripts/package-release.sh`. The latter requires the release machine's Keychain entry for this bundle and the publisher signing identity in `NAHTSOFT_RELEASE_IDENTITY` or the local Git setting `nahtsoft.releaseIdentity`. Keep the public key in `scripts/sparkle.pub` stable. Upload the ZIP, checksum and signed `appcast.xml` in the same GitHub release, tagged `v<version>`. Verify downloaded assets with `swift scripts/verify-update.swift scripts/sparkle.pub build/appcast.xml build/<archive.zip>`. The [Sparkle license](https://github.com/sparkle-project/Sparkle/blob/2.10.1/LICENSE) ships in Contents/Resources/Sparkle-LICENSE.
+Run `scripts/build-app.sh --universal` and `scripts/package-release.sh`. The latter requires the release machine's original Keychain entry and the publisher signing identity specified in `NAHTSOFT_RELEASE_IDENTITY` or the local Git setting `nahtsoft.releaseIdentity`, falling back to the existing NahtKey Local Development certificate. Keep the public key in `scripts/sparkle.pub` stable. Upload the ZIP, checksum and signed `appcast.xml` in the same GitHub release, tagged `v<version>`. Verify downloaded assets with `swift scripts/verify-update.swift scripts/sparkle.pub build/appcast.xml build/<archive.zip>`. The [Sparkle license](https://github.com/sparkle-project/Sparkle/blob/2.11.0/LICENSE) ships in Contents/Resources/Sparkle-LICENSE.

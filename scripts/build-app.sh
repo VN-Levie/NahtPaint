@@ -1,6 +1,11 @@
 #!/bin/bash
 set -euo pipefail
 cd "$(dirname "$0")/.."
+identity="${NAHTPAINT_SIGN_IDENTITY:-$(git config --local --get nahtpaint.signingIdentity || true)}"
+if [[ -z "$identity" ]]; then
+  identity="$(security find-identity -v -p codesigning | awk '/"Apple Development:/ {n++; id=$2} END {if (n==1) print id}')"
+fi
+identity="${identity:--}"
 BUILD_ARGS=(--disable-keychain --disable-netrc -c release)
 case "${1:-}" in
   "") ;;
@@ -18,7 +23,7 @@ if [[ -d Resources/NahtPaint.icon ]]; then
   mkdir -p "$ICON_OUTPUT"
   xcrun actool "$PWD/Resources/NahtPaint.icon" --compile "$ICON_OUTPUT" \
     --app-icon NahtPaint --target-device mac --platform macosx \
-    --minimum-deployment-target 14.0 --bundle-identifier com.levie.NathPaint \
+    --minimum-deployment-target 14.0 --bundle-identifier "$(plutil -extract CFBundleIdentifier raw Resources/Info.plist)" \
     --output-partial-info-plist "$ICON_OUTPUT/icon.plist" \
     --output-format human-readable-text --warnings --errors --notices
   cp "$ICON_OUTPUT/Assets.car" "$APP/Contents/Resources/Assets.car"
@@ -39,7 +44,7 @@ cp LICENSE "$APP/Contents/Resources/LICENSE.txt"
 # Remove only debug symbols, before signing, so they cannot leak into release archives.
 codesign --remove-signature "$APP/Contents/MacOS/NahtPaint"
 xcrun strip -S "$APP/Contents/MacOS/NahtPaint"
-scripts/embed-sparkle.sh "$APP" "${NAHTPAINT_SIGN_IDENTITY:--}"
+scripts/embed-sparkle.sh "$APP" "$identity"
 python3 - "$APP/Contents/MacOS/NahtPaint" <<'PY'
 import sys
 from pathlib import Path
@@ -47,6 +52,10 @@ binary = Path(sys.argv[1]).read_bytes()
 if any(prefix in binary for prefix in (b"/Users/", b"/home/", b"/private/var/", b"/var/folders/")):
     raise SystemExit("Build contains a local user or temporary path; refusing to package it.")
 PY
-codesign --force --sign "${NAHTPAINT_SIGN_IDENTITY:--}" "$APP"
+if [[ "$identity" == "-" ]]; then
+  codesign --force --sign - "$APP"
+else
+  codesign --force --sign "$identity" --options runtime --timestamp=none "$APP"
+fi
 codesign --verify --deep --strict --all-architectures "$APP"
 printf 'Built: %s\n' "$APP"
